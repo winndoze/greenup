@@ -57,21 +57,21 @@ win.
 The problem
 -----------
 
-A market has $n$ outcomes, and exactly one of them wins. A _share_ of outcome $i$ pays 1 if $i$ wins.
-A back bet of stake $S$ at decimal odds $O$ buys $SO$ shares for $S$, and a lay bet sells them. The
-matched bets therefore reduce to a holding $q_i$ of each outcome and a cash balance $C$. If outcome
-$i$ wins, the profit is $C + q_i$.
+A market has $`n`$ outcomes, and exactly one of them wins. A _share_ of outcome $`i`$ pays 1 if $`i`$ wins.
+A back bet of stake $`S`$ at decimal odds $`O`$ buys $`SO`$ shares for $`S`$, and a lay bet sells them. The
+matched bets therefore reduce to a holding $`q_i`$ of each outcome and a cash balance $`C`$. If outcome
+$`i`$ wins, the profit is $`C + q_i`$.
 
-Let $a_i(u)$ be the price of the $u$-th share bought from the book of outcome $i$, and $b_i(u)$ the
-price of the $u$-th share sold into it. Both are step functions with prices equal to $1/O$: $a_i$ is
-non-decreasing and $b_i$ is non-increasing. Past the end of the book, $a_i = 1$ and $b_i = 0$. The
-cost to buy, and the proceeds of a sale, of $x$ shares are
+Let $`a_i(u)`$ be the price of the $`u`$-th share bought from the book of outcome $`i`$, and $`b_i(u)`$ the
+price of the $`u`$-th share sold into it. Both are step functions with prices equal to $`1/O`$: $`a_i`$ is
+non-decreasing and $`b_i`$ is non-increasing. Past the end of the book, $`a_i = 1`$ and $`b_i = 0`$. The
+cost to buy, and the proceeds of a sale, of $`x`$ shares are
 
 ```math
 A_i(x) = \int_0^x a_i(u)\,du, \qquad B_i(x) = \int_0^x b_i(u)\,du.
 ```
 
-To green up is to trade until every holding equals a common value $c$. With $x^+ = \max(x, 0)$, the
+To green up is to trade until every holding equals a common value $`c`$. With $`x^+ = \max(x, 0)`$, the
 locked profit is
 
 ```math
@@ -93,28 +93,28 @@ Away from the steps, the derivative is
 V'(c) = 1 - \sum_{i \,:\, q_i < c} a_i(c - q_i) - \sum_{i \,:\, q_i > c} b_i(q_i - c).
 ```
 
-In words, one more unit of $c$ pays 1 and costs the sum of the marginal prices. If no book is
-crossed, $V'$ is non-increasing, so $V$ is concave. It is also piecewise linear, with break points
+In words, one more unit of $`c`$ pays 1 and costs the sum of the marginal prices. If no book is
+crossed, $`V'`$ is non-increasing, so $`V`$ is concave. It is also piecewise linear, with break points
 only at
 
 ```math
 c = q_i, \qquad c = q_i + \sum_{k \le m} u^{a}_{ik}, \qquad c = q_i - \sum_{k \le m} u^{b}_{ik},
 ```
 
-where $u^{a}_{ik}$ and $u^{b}_{ik}$ are the sizes, in shares, of the $k$-th best ask and bid of
-outcome $i$. A maximum of a piecewise linear function on an interval is at a break point or at an
-end, and both ends are some $q_i$. So `greenup` evaluates $V$ at every break point in the interval
+where $`u^{a}_{ik}`$ and $`u^{b}_{ik}`$ are the sizes, in shares, of the $`k`$-th best ask and bid of
+outcome $`i`$. A maximum of a piecewise linear function on an interval is at a break point or at an
+end, and both ends are some $`q_i`$. So `greenup` evaluates $`V`$ at every break point in the interval
 and takes the largest. The result is exact: there is no step size, tolerance or iteration limit.
-With $L$ price levels on each side, this is $O(n^2 L^2)$ time, which is small for real markets.
+With $`L`$ price levels on each side, this is $`O(n^2 L^2)`$ time, which is small for real markets.
 
 Assumptions
 -----------
 
-- **No arbitrage is added.** The interval keeps $c$ within the current holdings. If the best prices
-  satisfy $\sum_i b_i(0) \le 1 \le \sum_i a_i(0)$, the books offer no arbitrage and the interval
+- **No arbitrage is added.** The interval keeps $`c`$ within the current holdings. If the best prices
+  satisfy $`\sum_i b_i(0) \le 1 \le \sum_i a_i(0)`$, the books offer no arbitrage and the interval
   loses nothing.
 - **Thin books.** The orders never exceed the size on offer. If that is not enough to reach
-  $c^\star$, `guaranteed_pnl` $= V(c^\star)$ is a lower bound, and `result.pnl` gives the profit for
+  $`c^\star`$, `guaranteed_pnl` $`= V(c^\star)`$ is a lower bound, and `result.pnl` gives the profit for
   each outcome.
 - **Exchange rules.** Commission, minimum stakes and price increments are ignored.
 
