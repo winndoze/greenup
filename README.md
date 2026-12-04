@@ -3,12 +3,11 @@ greenup
 
 [![CI](https://github.com/winndoze/greenup/actions/workflows/ci.yml/badge.svg)](https://github.com/winndoze/greenup/actions/workflows/ci.yml)
 
-Optimal green-up for betting exchange positions, in pure Python with no dependencies.
+Optimal green-up on a betting exchange, in pure Python with no dependencies.
 
-To "green up" is to place more bets so that your profit or loss (PnL) is the same whichever
-outcome wins. The usual formula uses one price for one selection. `greenup` considers every outcome
-of the market and the money available at each price. It can lay the outcome that you hold, back the
-other outcomes, or mix the two, and it picks the mix that locks in the most PnL.
+Given a set of matched bets and the order book of every outcome, `greenup` finds the orders that
+maximise the profit that is the same whichever outcome wins. It uses the depth of each book, and
+can trade any combination of outcomes.
 
 Installation
 ------------
@@ -55,34 +54,69 @@ the draw and the away team. That is better than a lay of the rest at 2.1.
 that you can lay at. Give a book for every outcome of the market, because exactly one of them must
 win.
 
-Method
-------
+The problem
+-----------
 
-A _share_ pays 1 if its outcome wins. A back bet of stake `S` at odds `O` buys `S * O` shares at a
-price of `1 / O`, and a lay bet sells them.
+A market has $n$ outcomes, and exactly one of them wins. A _share_ of outcome $i$ pays 1 if $i$ wins.
+A back bet of stake $S$ at decimal odds $O$ buys $SO$ shares for $S$, and a lay bet sells them. The
+matched bets therefore reduce to a holding $q_i$ of each outcome and a cash balance $C$. If outcome
+$i$ wins, the profit is $C + q_i$.
 
-A position is green when you hold the same number of shares `c` of every outcome. If `s_i` is what
-you hold of outcome `i` now, the locked PnL is:
+Let $a_i(u)$ be the price of the $u$-th share bought from the book of outcome $i$, and $b_i(u)$ the
+price of the $u$-th share sold into it. Both are step functions with prices equal to $1/O$: $a_i$ is
+non-decreasing and $b_i$ is non-increasing. Past the end of the book, $a_i = 1$ and $b_i = 0$. The
+cost to buy, and the proceeds of a sale, of $x$ shares are
 
-```text
-value(c) = cash + c - sum_i buy_cost_i(c - s_i) + sum_i sell_proceeds_i(s_i - c)
+```math
+A_i(x) = \int_0^x a_i(u)\,du, \qquad B_i(x) = \int_0^x b_i(u)\,du.
 ```
 
-`buy_cost_i` and `sell_proceeds_i` walk the order book of outcome `i`, and are zero for a trade of
-zero or less. `value` is piecewise linear in `c`, so its maximum is at a break point: a trade of
-zero in some outcome, or a trade that uses up a whole number of price levels. The solver evaluates
-every break point. The answer is exact, with no tolerance or iteration limit to tune.
+To green up is to trade until every holding equals a common value $c$. With $x^+ = \max(x, 0)$, the
+locked profit is
 
-Limits
-------
+```math
+V(c) = C + c - \sum_{i=1}^{n} A_i\big((c - q_i)^+\big) + \sum_{i=1}^{n} B_i\big((q_i - c)^+\big),
+```
 
-- `c` stays between the smallest and the largest `s_i`. The orders close your positions. They do
-  not add an arbitrage that the book also offers.
-- If a book is too small to close a position, the orders use all of it. `guaranteed_pnl` is then a
-  lower bound, and `result.pnl` shows the PnL for each outcome.
-- The calculation ignores commission, minimum stakes and price increments. Round the orders to the
-  rules of your exchange before you place them.
-- The prices can move before your orders are matched.
+and we want
+
+```math
+c^\star = \underset{c \,\in\, [\min_i q_i,\ \max_i q_i]}{\arg\max} \; V(c).
+```
+
+Solution
+--------
+
+Away from the steps, the derivative is
+
+```math
+V'(c) = 1 - \sum_{i \,:\, q_i < c} a_i(c - q_i) - \sum_{i \,:\, q_i > c} b_i(q_i - c).
+```
+
+In words, one more unit of $c$ pays 1 and costs the sum of the marginal prices. If no book is
+crossed, $V'$ is non-increasing, so $V$ is concave. It is also piecewise linear, with break points
+only at
+
+```math
+c = q_i, \qquad c = q_i + \sum_{k \le m} u^{a}_{ik}, \qquad c = q_i - \sum_{k \le m} u^{b}_{ik},
+```
+
+where $u^{a}_{ik}$ and $u^{b}_{ik}$ are the sizes, in shares, of the $k$-th best ask and bid of
+outcome $i$. A maximum of a piecewise linear function on an interval is at a break point or at an
+end, and both ends are some $q_i$. So `greenup` evaluates $V$ at every break point in the interval
+and takes the largest. The result is exact: there is no step size, tolerance or iteration limit.
+With $L$ price levels on each side, this is $O(n^2 L^2)$ time, which is small for real markets.
+
+Assumptions
+-----------
+
+- **No arbitrage is added.** The interval keeps $c$ within the current holdings. If the best prices
+  satisfy $\sum_i b_i(0) \le 1 \le \sum_i a_i(0)$, the books offer no arbitrage and the interval
+  loses nothing.
+- **Thin books.** The orders never exceed the size on offer. If that is not enough to reach
+  $c^\star$, `guaranteed_pnl` $= V(c^\star)$ is a lower bound, and `result.pnl` gives the profit for
+  each outcome.
+- **Exchange rules.** Commission, minimum stakes and price increments are ignored.
 
 Development
 -----------
