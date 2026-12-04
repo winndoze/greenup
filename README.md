@@ -129,6 +129,11 @@ ruff format --check .
 mypy
 ```
 
+AI assistance
+-------------
+
+This package was written with AI assistance.
+
 License
 -------
 
